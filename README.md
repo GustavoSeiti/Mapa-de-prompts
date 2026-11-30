@@ -1,85 +1,150 @@
 # Mapa de prompts
 
-Painel para acompanhar os prompts e tarefas que você está executando no Claude Code (e em outras ferramentas de IA): o que está rodando, o que espera sua revisão, o que está bloqueado e o que ficou parado tempo demais. Cada cartão leva direto à conversa correspondente.
+Painel que mostra, sozinho, todas as suas sessões do Claude Code: o que está rodando, o que terminou e espera por você, o que travou pedindo permissão e o que já foi concluído. Você não cadastra nada: cada prompt enviado vira um cartão, e o status muda conforme o Claude trabalha.
 
-A aplicação inteira está em um único arquivo, `index.html`, com HTML, CSS e JavaScript puros, sem build e sem dependências.
+Funciona no navegador (computador e celular) e pode ser instalado como aplicativo de desktop.
 
-## Como usar
-
-1. **Adicionar:** digite o título na barra "Nova tarefa", cole o link da conversa (opcional), escolha o status e clique em **Adicionar** (ou tecle Enter). Para preencher descrição, prompt original, projeto, prioridade e observações, use **Mais campos**.
-2. **Mudar o status:** use o seletor no próprio cartão ou na linha da lista. Não é preciso abrir a tarefa.
-3. **Abrir a conversa:** o botão **Conversa ↗** abre o link em uma nova aba. Ele só aparece quando há um link `https://` registrado.
-4. **Ver e editar detalhes:** clique no título ou em **Detalhes**. Ali ficam todos os campos, a data de criação editável, a última atualização, o histórico de status, **Copiar prompt** e **Excluir**. A exclusão pede confirmação e pode ser desfeita pelo aviso que aparece em seguida.
-5. **Encontrar tarefas:**
-   - A busca procura no título, na descrição, no projeto e nas observações, sem diferenciar acentos. Atalho: `/`.
-   - Há filtros por status e por projeto.
-   - A ordenação pode ser por última atualização (mais recente ou mais antiga), por data de criação ou por prioridade.
-   - **Só o que precisa de mim** mostra as tarefas aguardando revisão, as bloqueadas e as paradas além do limite.
-   - Os indicadores do topo também funcionam como filtros. Clique em um deles para filtrar e clique de novo para desfazer.
-6. **Quadro ou lista:** alterne entre o Kanban por status e a lista compacta, útil quando há muitas tarefas. Na coluna de concluídas e canceladas aparecem as 15 mais recentes, e **Mostrar mais** exibe o restante.
-7. **Alertas de tarefas paradas:** em **Alertas e dados**, defina para cada status quantas horas sem atualização fazem a tarefa aparecer como "Parada" (0 desliga). Os padrões são: não iniciada 72 h, em execução 3 h, aguardando revisão 12 h e bloqueada 48 h. O aviso é apenas informativo e não muda nada na tarefa.
-
-Atalho de teclado: `n` leva ao campo de nova tarefa.
-
-### Status
-
-| Status | Significado |
-|---|---|
-| Não iniciado | Registrada, ainda não começou |
-| Em execução | O prompt está rodando |
-| Aguardando minha revisão | Terminou ou pediu algo; é a sua vez (destacado em azul) |
-| Aguardando informação / bloqueado | Parada à espera de informação, autorização ou outro requisito |
-| Concluído | Finalizada |
-| Cancelado | Abandonada |
-
-## Persistência
-
-A página escolhe sozinha onde salvar e mostra no topo qual armazenamento está em uso:
-
-| Onde a página roda | Onde os dados ficam | Observações |
-|---|---|---|
-| Publicada como **artefato do Claude** (claude.ai) | Banco do artefato, coleção `prompts` (e `config/alertas`) | Sincroniza entre dispositivos e abas em tempo real, sobrevive a novas versões da página e pode ser lido e escrito pelo Claude |
-| Aberta como arquivo local, no GitHub Pages ou em qualquer servidor estático | `localStorage` do navegador | Vale só para aquele navegador e aquele endereço; limpar os dados do site apaga as tarefas; tem limite de alguns MB |
-
-**Backup e migração:** em **Alertas e dados**, o botão **Copiar backup** copia todas as tarefas em JSON, e **Importar** recebe esse JSON em qualquer outra instância. É assim que se move o conteúdo do navegador para o artefato, ou para um backend futuro.
-
-### Migrar para um backend próprio
-
-Toda a leitura e escrita passa por um adaptador com cinco operações (`start`, `put`, `patch`, `del` e `putCfg`), em `localStore()` e `dbStore()` no `index.html`. Para usar uma API própria (Supabase, Firebase, um servidor REST etc.), basta escrever um terceiro adaptador com essas mesmas operações e escolhê-lo no `boot()`. A interface não precisa mudar.
-
-## Integração com o Claude (e outras ferramentas)
-
-A aplicação **não** tem acesso automático à sua conta, aos seus chats nem ao estado de execução do Claude Code. Nenhum status ou link é inventado: tudo vem do que você registra ou de uma integração que escreva no banco.
-
-O formato dos dados foi pensado para integrações. Cada tarefa é um documento `prompts/<id>`:
-
-```json
-{
-  "titulo": "Refatorar módulo de pagamentos",
-  "status": "rodando",
-  "link": "https://claude.ai/code/session_…",
-  "projeto": "Backend",
-  "descricao": "…", "prompt": "…", "observacoes": "…",
-  "prioridade": "alta",
-  "criadoEm": 1796063504023,
-  "atualizadoEm": 1796063504023,
-  "historico": [{ "s": "rodando", "em": 1796063504023 }],
-  "onde": "Claude · chat"
-}
+```
+Claude Code (app desktop, terminal, nuvem)
+   │  hooks: a cada prompt, pedido de permissão, fim de resposta e fim de sessão
+   ▼
+Banco no Supabase (gratuito, só seu)
+   ▲
+   │  painel consulta a cada 5 segundos
+Painel (este site, instalável como app)
 ```
 
-- `status` aceita `nao_iniciado`, `rodando`, `revisao`, `bloqueado`, `concluido` e `cancelado`. Também aceita `pronto`, tratado como "aguardando minha revisão".
-- As datas são em milissegundos. A última atualização é o maior valor entre `atualizadoEm`, `rodandoEm`, `prontoEm` e `concluidoEm`.
-- Campos extras são preservados quando você edita a tarefa pela interface.
+## O que aparece no painel
 
-Esse formato é compatível com o registro automático da skill "Mapa de prompts" (campos `titulo`, `onde`, `link`, `chat`, `status: rodando/pronto`, `criadoEm`, `rodandoEm`, `prontoEm`). Para que os chats do Claude se registrem sozinhos neste quadro, aponte a skill para o slug do artefato publicado.
+| O que acontece no Claude Code | Status no painel |
+|---|---|
+| Você envia um prompt | **Em execução** |
+| O Claude usa ferramentas | **Em execução** (atividade atualizada a cada 2 minutos) |
+| O Claude pede permissão ou faz uma pergunta | **Bloqueada**, com o motivo |
+| O Claude termina a resposta | **Aguardando você** (destacado em azul, "Sua vez") |
+| A resposta terminou, mas há tarefa em segundo plano | **Em execução** ("Trabalhando em segundo plano") |
+| A sessão é encerrada | **Concluída** |
+| Você clica em Concluir ou Reabrir | O status que você escolher, até o próximo evento |
 
-## Limitações e próximos passos
+Cada cartão mostra:
+- o título, tirado do título da sessão ou da primeira linha do seu prompt;
+- o projeto, tirado do nome da pasta;
+- onde a sessão roda (nuvem, app desktop, terminal ou VS Code, com o nome do computador);
+- há quanto tempo está naquele estado.
 
-- Sem API do Claude Code com o estado das sessões, a atualização de status é manual, ou feita por um agente que escreva no banco (como a skill acima).
-- No modo `localStorage`, os dados não saem do navegador. Use o artefato ou o backup em JSON.
-- Possíveis evoluções:
-  - arrastar e soltar entre colunas;
-  - notificações do navegador para tarefas paradas;
-  - etiquetas;
-  - importação de sessões via API quando houver uma integração autorizada.
+Nas sessões na nuvem, o botão **Abrir** leva direto à conversa em claude.ai/code. Nas sessões locais, **Copiar retomada** copia o comando `claude --resume <id>`.
+
+Nos detalhes de cada sessão ficam:
+- o prompt original completo;
+- o último prompt;
+- a última resposta do Claude;
+- as suas notas;
+- o histórico;
+- as ações Concluir, Arquivar e Excluir.
+
+Recursos do painel:
+- **Busca e filtros:** busca, filtros por status, projeto e origem, ordenação, "Só o que precisa de mim", sessões arquivadas e alternância entre quadro e lista.
+- **Alertas de sessões paradas:** configuráveis por status e salvos no banco, então valem em todos os dispositivos.
+- **Avisos no computador:** opcionais, quando uma sessão termina ou pede permissão.
+- **Contador na aba do navegador:** mostra quantas sessões esperam por você.
+
+## Instalação (uma vez, uns 10 minutos)
+
+### 1. Criar o banco no Supabase
+
+1. Crie uma conta e um projeto gratuitos em [supabase.com](https://supabase.com/dashboard).
+2. No projeto, abra **SQL Editor**, cole todo o arquivo [`supabase/setup.sql`](supabase/setup.sql) e clique em **Run**. A última linha do resultado mostra o seu **token**. Se perder o token, rode `select token from mapa.config;`.
+3. Em **Project Settings › API**, copie a **URL do projeto** (`https://….supabase.co`) e a **chave publicável** (*publishable key*, ou a *anon key* nos projetos antigos).
+
+O script pode ser executado de novo sem perder dados.
+
+### 2. Publicar o painel (GitHub Pages)
+
+1. No GitHub, abra **Settings › Pages** deste repositório.
+2. Em *Build and deployment*, escolha **Deploy from a branch**, selecione o branch onde o código está (hoje `claude/mapa-de-prompts-app`, ou `main` depois do merge) e a pasta **/ (root)**. Depois, clique em **Save**.
+3. Em um ou dois minutos, o painel fica em `https://gustavoseiti.github.io/Mapa-de-prompts/`.
+4. Abra o painel e cole a URL, a chave e o token.
+5. No Chrome ou no Edge, use **Instalar app** na barra de endereço para ter o painel como aplicativo de desktop.
+6. Em outro dispositivo, use o **código de conexão** que aparece em **Conexões**.
+
+### 3. Ligar o registro automático no Claude Code
+
+No painel, abra **Conexões**: os comandos abaixo aparecem lá já preenchidos com os seus valores, prontos para copiar.
+
+**App desktop e terminal no macOS ou Linux** (no Terminal):
+
+```bash
+curl -fsSL 'https://raw.githubusercontent.com/GustavoSeiti/Mapa-de-prompts/refs/heads/claude/mapa-de-prompts-app/instalar.sh' | MAPA_BASE='https://raw.githubusercontent.com/GustavoSeiti/Mapa-de-prompts/refs/heads/claude/mapa-de-prompts-app' bash -s -- 'URL' 'CHAVE' 'TOKEN'
+```
+
+**App desktop e terminal no Windows** (no PowerShell):
+
+```powershell
+& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/GustavoSeiti/Mapa-de-prompts/refs/heads/claude/mapa-de-prompts-app/instalar.ps1'))) -Base 'https://raw.githubusercontent.com/GustavoSeiti/Mapa-de-prompts/refs/heads/claude/mapa-de-prompts-app' -Url 'URL' -Chave 'CHAVE' -Token 'TOKEN'
+```
+
+O instalador:
+- copia o hook para `~/.claude/mapa-de-prompts/`;
+- guarda a configuração em `~/.claude/mapa-de-prompts.conf`, legível só pelo seu usuário;
+- acrescenta os hooks em `~/.claude/settings.json`, sem mexer no resto e guardando uma cópia em `settings.json.antes-do-mapa`;
+- testa a conexão com o banco.
+
+Ele precisa de `python3` ou `node` no macOS e no Linux, e do Git Bash no Windows (o Claude Code já usa). Vale para as sessões abertas depois da instalação. Para desligar, rode o mesmo comando com `--remover` (ou `-Remover` no PowerShell) no lugar dos valores.
+
+**Sessões na nuvem** (claude.ai/code, no navegador ou no app): em uma sessão, abra o menu do ambiente na barra de título e clique em **Edit**.
+1. **Network access**: adicione o domínio do seu projeto (`….supabase.co`) em *Allowed domains*.
+2. **Environment variables**: `MAPA_URL=…` e `MAPA_CHAVE=…`.
+3. **Network secrets**: um segredo para o domínio do projeto, cabeçalho `x-mapa-token`, com o valor do token.
+4. **Setup script**:
+
+   ```bash
+   curl -fsSL 'https://raw.githubusercontent.com/GustavoSeiti/Mapa-de-prompts/refs/heads/claude/mapa-de-prompts-app/instalar.sh' | MAPA_BASE='https://raw.githubusercontent.com/GustavoSeiti/Mapa-de-prompts/refs/heads/claude/mapa-de-prompts-app' bash -s -- --nuvem
+   ```
+
+Vale para as sessões novas. Também dá para pedir a uma sessão na nuvem: "configure o Mapa de prompts neste ambiente". O Claude propõe as mudanças e você aprova.
+
+**Alternativa: plugin do Claude Code.** Este repositório também é um marketplace de plugins. Quando o código estiver no branch `main`, instale com:
+
+```
+/plugin install mapa-de-prompts --marketplace GustavoSeiti/Mapa-de-prompts
+```
+
+O plugin pede a URL, a chave e o token. O token fica no armazenamento seguro do Claude Code. No app desktop, o caminho é: botão **+** ao lado da caixa de mensagem › **Plugins** › **Add marketplace** (`GustavoSeiti/Mapa-de-prompts`) › **Add plugin**.
+
+## O que é enviado e o que não é
+
+São enviados ao seu banco:
+- o texto dos seus prompts (o primeiro e o último de cada sessão; até 20 mil caracteres);
+- a última resposta do Claude (até 6 mil caracteres);
+- o nome da pasta do projeto;
+- o nome do computador (nas sessões locais);
+- a origem;
+- o link da conversa (nas sessões na nuvem).
+
+Não são enviados:
+- o conteúdo das ferramentas: arquivos lidos ou escritos, comandos e resultados (dos eventos de ferramenta vai só o nome da ferramenta);
+- as suas credenciais do Claude.
+
+As tabelas ficam em um esquema que a API do Supabase não expõe, e toda leitura e escrita passa por funções que exigem o token. O token e a chave ficam salvos só no navegador de cada dispositivo e nos arquivos de configuração do seu computador. Este repositório não guarda nenhum segredo.
+
+## Limitações
+
+- O registro cobre o **Claude Code** (app desktop, terminal, VS Code e nuvem). Conversas comuns no claude.ai, fora do Claude Code, não têm hooks e não são registradas.
+- Sessões locais não têm link na web. O painel oferece o comando de retomada, e a sessão também aparece na lista do app desktop.
+- Vale para sessões **abertas depois** de ligar o registro. Sessões que já estavam abertas entram a partir do próximo prompt, depois de reiniciadas.
+- Se o banco estiver fora do ar no momento de um evento, o evento é descartado (o Claude nunca é bloqueado). O próximo evento corrige o status.
+- O plano gratuito do Supabase pausa projetos depois de 7 dias sem uso. Se isso acontecer, reative o projeto no painel do Supabase.
+- O painel consulta o banco a cada 5 segundos com a aba aberta e a cada minuto em segundo plano.
+
+## Estrutura
+
+| Arquivo | O que é |
+|---|---|
+| `index.html` | O painel (HTML, CSS e JavaScript, sem dependências nem build) |
+| `manifest.webmanifest`, `sw.js`, `icones/` | O que torna o painel instalável como aplicativo |
+| `supabase/setup.sql` | Banco: tabelas, regras de status e as funções da API |
+| `plugin/hooks/mapa-hook.sh` | O hook: lê o evento do Claude Code e envia ao banco (só usa `bash` e `curl`) |
+| `plugin/` e `.claude-plugin/marketplace.json` | O mesmo hook empacotado como plugin do Claude Code |
+| `instalar.sh`, `instalar.ps1` | Instaladores para macOS/Linux/nuvem e para Windows |
+
+Ao mover o código para o `main`, troque a constante `RAMO` no `index.html` e os endereços deste README de `claude/mapa-de-prompts-app` para `main`.

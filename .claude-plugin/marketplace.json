@@ -1,0 +1,14 @@
+{
+  "name": "mapa-de-prompts",
+  "description": "Registro automático das sessões do Claude Code no painel Mapa de prompts.",
+  "owner": {
+    "name": "GustavoSeiti"
+  },
+  "plugins": [
+    {
+      "name": "mapa-de-prompts",
+      "source": "./plugin",
+      "description": "Registra sozinho cada sessão do Claude Code no painel Mapa de prompts."
+    }
+  ]
+}

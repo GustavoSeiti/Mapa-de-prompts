@@ -1,0 +1,27 @@
+{
+  "name": "mapa-de-prompts",
+  "version": "1.0.0",
+  "description": "Registra sozinho cada sessão do Claude Code no seu painel Mapa de prompts: em execução, aguardando você, bloqueada ou concluída.",
+  "homepage": "https://github.com/GustavoSeiti/Mapa-de-prompts",
+  "author": {
+    "name": "GustavoSeiti"
+  },
+  "userConfig": {
+    "url": {
+      "type": "string",
+      "title": "URL do projeto Supabase",
+      "description": "Ex.: https://abcdefgh.supabase.co (Project Settings > API no Supabase)."
+    },
+    "chave": {
+      "type": "string",
+      "title": "Chave publicável do Supabase",
+      "description": "A publishable key (sb_publishable_...) ou a anon key do projeto."
+    },
+    "token": {
+      "type": "string",
+      "title": "Token do Mapa de prompts",
+      "description": "O token que o setup.sql mostrou ao final.",
+      "sensitive": true
+    }
+  }
+}
